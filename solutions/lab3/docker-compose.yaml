@@ -1,0 +1,73 @@
+services:
+  kafka:
+    image: apache/kafka:4.0.0 
+    container_name: kafka
+    ports:
+      - '9092:9092'
+    environment:
+      CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: 'broker,controller'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,LOCAL:PLAINTEXT,INTERNAL:PLAINTEXT'
+      KAFKA_LISTENERS: 'LOCAL://:9092,INTERNAL://:33333,CONTROLLER://:9093'
+      KAFKA_ADVERTISED_LISTENERS: 'LOCAL://localhost:9092,INTERNAL://kafka:33333'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@localhost:9093'
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'INTERNAL' 
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+    volumes:
+      - ./kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic telegram_messages --partitions 10 --replication-factor 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+      start_period: 15s
+  
+  telethon:
+    build: .
+    container_name: telethon_collector
+    working_dir: /app
+    env_file:
+      - ../.env
+    volumes:
+      - ./tg_collector.py:/app/tg_collector.py:ro
+      - ./avro_utils.py:/app/avro_utils.py:ro
+      - ./base_session.session:/app/base_session.session
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  spark:
+    build:
+      context: .
+      dockerfile: Dockerfile.spark
+    container_name: spark
+    user: root
+    working_dir: /opt/spark-apps
+    env_file:
+      - ../.env
+    volumes:
+      - ./spark_stream.py:/opt/spark-apps/streamer.py:ro
+      - ./spark_data:/opt/spark-data
+      - ./stop-words-russian.txt:/opt/spark-apps/stop-words-russian.txt
+      - ./avro_utils.py:/opt/spark-apps/avro_utils.py:ro
+      - spark_ivy_cache:/root/.ivy2
+    command: [
+      "/opt/spark/bin/spark-submit",
+      "--master", "local[*]",
+      "--packages", "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1,io.delta:delta-spark_2.12:3.2.1,org.apache.spark:spark-avro_2.12:3.5.1",
+      "--conf", "spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension",
+      "--conf", "spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog",
+      "--conf", "spark.sql.shuffle.partitions=4",
+      "/opt/spark-apps/streamer.py"
+    ]
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+volumes:
+  spark_ivy_cache:

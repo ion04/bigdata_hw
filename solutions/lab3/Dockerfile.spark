@@ -1,0 +1,10 @@
+FROM apache/spark:3.5.1
+
+USER root
+
+RUN pip install --no-cache-dir \
+    delta-spark==3.2.1 \
+    pymorphy2==0.9.1 \
+    pymorphy2-dicts-ru
+
+WORKDIR /opt/spark-apps

@@ -1,0 +1,37 @@
+# Виртуальное окружение и секреты
+.venv/
+venv/
+.env
+.env.*
+
+# IDE и служебные файлы Jupyter / Python
+.idea/
+.vscode/
+.ipynb_checkpoints/
+__pycache__/
+*.py[cod]
+.settings/
+.project
+.classpath
+target/
+*.class
+*.iml
+*.log
+*_debug.md
+*.drawio
+*.session
+
+# Артефакты Windows / WSL
+*:Zone.Identifier
+
+# Данные и сохранения Spark (всё игнорируем, но оставляем .gitkeep)
+spark/data/**
+!spark/data/
+!spark/data/.gitkeep
+
+**/spark_data/
+**/kafka_data/
+
+saves/**
+!saves/
+!saves/.gitkeep
